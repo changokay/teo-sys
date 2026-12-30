@@ -1,0 +1,29 @@
+name: Teams 영업 진척 요약 발송
+
+# 수동 실행 전용입니다. Actions 탭에서 "Run workflow"로 보냅니다.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 보내지 않고 내용만 로그에 출력
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 요약 발송
+        env:
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 sales-progress/send_teams_summary.py --dry-run
+          else
+            python3 sales-progress/send_teams_summary.py
+          fi
