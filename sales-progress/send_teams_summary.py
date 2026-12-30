@@ -29,7 +29,7 @@ def signed(v, unit, digits):
 
 
 def rate_line(r):
-    return f"- {r['이름']} **{float(r['달성율_pct']):.1f}%** ({eok(r['실적_억'])} / {eok(r['일할목표_억'])})"
+    return f"- {r['이름']} **{float(r['달성율_pct']):.1f}%** ({eok(r['실적_억'])} / {eok(r['누계목표_억'])})"
 
 
 def build_blocks(rows):
@@ -41,7 +41,7 @@ def build_blocks(rows):
     month, day = dept["기준일"].split("-")[1:]
     title = f"영업부문 {int(month)}월 진척 요약 · {int(month)}/{int(day)} 기준"
     total = "\n".join([
-        f"- 누계 실적 **{eok(dept['실적_억'])}** / 일할 목표 {eok(dept['일할목표_억'])}"
+        f"- 누계 실적 **{eok(dept['실적_억'])}** / 누계 목표 {eok(dept['누계목표_억'])}"
         f" → 달성율 **{float(dept['달성율_pct']):.1f}%** ({signed(dept['목표차_억'], '억', 2)})",
         f"- 월 목표 {eok(dept['월목표_억'])} 대비 진도율 **{float(dept['진도율_pct']):.1f}%**"
         f" (기대 진도 {float(dept['기대진도율_pct']):.1f}%, {signed(dept['진도차_pp'], '%p', 1)})",
@@ -51,7 +51,7 @@ def build_blocks(rows):
         ("부서(센터)별 달성율", "\n".join(rate_line(r) for r in by_rate("센터"))),
         ("팀별 달성율", "\n".join(rate_line(r) for r in by_rate("팀"))),
     ]
-    note = "순매출(VAT 제외). 달성율 = 누계 실적 ÷ 기준일까지의 일할 목표, 진도율 = 누계 실적 ÷ 월 목표"
+    note = "순매출(VAT 제외). 달성율 = 누계 실적 ÷ 기준일까지의 누계 목표, 진도율 = 누계 실적 ÷ 월 목표"
     return title, sections, note
 
 
