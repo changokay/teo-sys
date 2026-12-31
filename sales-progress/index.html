@@ -318,8 +318,8 @@ return {data:data,draw:draw,calc:calc,colors:['var(--c1)','var(--c2)','var(--c3)
         <table class="sd-table sd-fix2" style="--c1w:7.5em" id="growth3p-table" data-source="growth3p" data-row-key="id">
           <thead><tr>
             <th data-field="거래처">거래처</th>
-            <th class="sd-l" data-field="경로">경로</th>
             <th class="sd-l" data-field="채널">채널 구분</th>
+            <th class="sd-l" data-field="경로">경로</th>
             <th class="sd-l" data-field="담당자">담당자</th>
             <th data-field="팀누계목표대비_pct">팀 누계 목표 대비</th>
             <th data-field="실적_백만">누계 실적(백만)</th>
@@ -783,11 +783,20 @@ return {data:data,draw:draw,calc:calc,colors:['var(--c1)','var(--c2)','var(--c3)
   dash.draw('growth3p-body', function (tb) {
     var s = dash.data('growth3p');
     if (s.status !== 'ok') { failRow(tb, 12, s.status); return; }
-    var rows = s.data.slice().sort(function (a, b) { return num(b['실적_백만']) - num(a['실적_백만']); });
+    var tot = {};
+    s.data.forEach(function (r) {
+      [r['채널'], r['채널'] + '|' + r['경로'], r['채널'] + '|' + r['경로'] + '|' + r['담당자']].forEach(function (k) { tot[k] = (tot[k] || 0) + num(r['실적_백만']); });
+    });
+    var rows = s.data.slice().sort(function (a, b) {
+      var ka = [a['채널'], a['채널'] + '|' + a['경로'], a['채널'] + '|' + a['경로'] + '|' + a['담당자']];
+      var kb = [b['채널'], b['채널'] + '|' + b['경로'], b['채널'] + '|' + b['경로'] + '|' + b['담당자']];
+      for (var i = 0; i < 3; i++) { if (ka[i] !== kb[i]) return (tot[kb[i]] - tot[ka[i]]) || (ka[i] < kb[i] ? -1 : 1); }
+      return num(b['실적_백만']) - num(a['실적_백만']);
+    });
     if (!rows.length) { emptyRow(tb, 12); return; }
     tb.replaceChildren.apply(tb, rows.map(function (r) {
       var tr = document.createElement('tr'); tr.setAttribute('data-key', r.id);
-      tr.appendChild(td(r['거래처'])); tr.appendChild(td(r['경로'], 'sd-l')); tr.appendChild(td(r['채널'], 'sd-l')); tr.appendChild(td(r['담당자'], 'sd-l'));
+      tr.appendChild(td(r['거래처'])); tr.appendChild(td(r['채널'], 'sd-l')); tr.appendChild(td(r['경로'], 'sd-l')); tr.appendChild(td(r['담당자'], 'sd-l'));
       tr.appendChild(td(pct(num(r['팀누계목표대비_pct'])))); tr.appendChild(td(f1(num(r['실적_백만']))));
       tr.appendChild(td(pct(num(r['실적비중_pct']))));
       [1, 2, 3, 4, 5].forEach(function (w) { tr.appendChild(td(f1(num(r['W' + w + '실적_백만'])))); });
@@ -816,10 +825,11 @@ return {data:data,draw:draw,calc:calc,colors:['var(--c1)','var(--c2)','var(--c3)
       {label: '주 목표', color: 'var(--cds-chart-grid)'}
     ])];
     wk.forEach(function (w) {
-      var open = w.t > 0 && w.td < w.t - 1e-6;      // week still in progress
+      var pending = w.t > 0 && !(w.td > 0) && !(w.a > 0);   // week not started
+      var open = !pending && w.t > 0 && w.td < w.t - 1e-6;  // week still in progress
       var row = document.createElement('div'); row.className = 'sd-brow';
       var nm = document.createElement('div'); nm.className = 'sd-bname'; nm.textContent = w.name;
-      var sm = document.createElement('small'); sm.textContent = w.range + (open ? ' · 진행 중' : ''); nm.appendChild(sm);
+      var sm = document.createElement('small'); sm.textContent = w.range + (open ? ' · 진행 중' : pending ? ' · 시작 전' : ''); nm.appendChild(sm);
       var main = document.createElement('div'); main.className = 'sd-bmain';
       var wrap = document.createElement('div'); wrap.style.position = 'relative';
       var track = document.createElement('div'); track.className = 'sd-btrack'; track.style.width = (w.t / max * 100) + '%';
@@ -833,7 +843,8 @@ return {data:data,draw:draw,calc:calc,colors:['var(--c1)','var(--c2)','var(--c3)
       var val = document.createElement('div'); val.className = 'sd-bval';
       var shown = open ? w.tdRate : w.rate;
       var b = document.createElement('b'); b.textContent = pct(shown); tone(b, shown >= 100, shown < 100);
-      if (w.t > 0) {
+      if (pending) val.appendChild(document.createTextNode('주 목표 ' + eok(w.t)));
+      else if (w.t > 0) {
         val.appendChild(document.createTextNode((open ? '기준일까지 목표 ' + eok(w.td) : '목표 ' + eok(w.t)) + ' · 실적 ' + eok(w.a) + ' · 달성율 '));
         val.appendChild(b);
         if (open) val.appendChild(document.createTextNode(' (주 목표 ' + eok(w.t) + '의 ' + pct(w.rate) + ')'));
@@ -844,7 +855,7 @@ return {data:data,draw:draw,calc:calc,colors:['var(--c1)','var(--c2)','var(--c3)
         var box = el.getBoundingClientRect();
         var lines = [r['이름'] + ' · ' + w.name + ' (' + w.range + ')', '주 목표 ' + eok(w.t)];
         if (open) lines.push('기준일까지 목표 ' + eok(w.td));
-        lines.push('실적 ' + eok(w.a) + ' (주 목표 대비 ' + pct(w.rate) + (open ? ', 기준일 목표 대비 ' + pct(w.tdRate) : '') + ')');
+        if (!pending) lines.push('실적 ' + eok(w.a) + ' (주 목표 대비 ' + pct(w.rate) + (open ? ', 기준일 목표 대비 ' + pct(w.tdRate) : '') + ')');
         tip.show(lines, ev.clientX - box.left, ev.clientY - box.top);
       };
       row.addEventListener('pointermove', show); row.addEventListener('pointerdown', show);
